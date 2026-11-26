@@ -43,11 +43,26 @@ const clearAlert = () => ($("#alert").hidden = true);
 
 /* -------------------------------------------------------------- format */
 
-const KICKOFF_FMT = new Intl.DateTimeFormat(undefined, {
-  weekday: "short", hour: "numeric", minute: "2-digit",
+const KICKOFF_DATE_FMT = new Intl.DateTimeFormat(undefined, {
+  weekday: "short", month: "short", day: "numeric",
+});
+// The zone is named because the league is not all in one: a bare "1:00 PM"
+// is a different moment in Central than in Eastern.
+const KICKOFF_TIME_FMT = new Intl.DateTimeFormat(undefined, {
+  hour: "numeric", minute: "2-digit", timeZoneName: "short",
 });
 
-const kickoff = (iso) => (iso ? KICKOFF_FMT.format(new Date(iso)) : "TBD");
+/* Kickoff in the reader's own timezone, as a date and a time. */
+function kickoffParts(iso) {
+  if (!iso) return { date: "TBD", time: "" };
+  const at = new Date(iso);
+  return { date: KICKOFF_DATE_FMT.format(at), time: KICKOFF_TIME_FMT.format(at) };
+}
+
+const kickoff = (iso) => {
+  const { date, time } = kickoffParts(iso);
+  return time ? `${date}, ${time}` : date;
+};
 
 function ago(seconds) {
   if (seconds < 60) return "just now";
@@ -230,7 +245,9 @@ function renderFreshness(board) {
 
 function gameRow(game, board) {
   const row = el("div", "game");
-  const when = el("div", "kickoff", kickoff(game.commence_time));
+  const { date, time } = kickoffParts(game.commence_time);
+  const when = el("div", "kickoff", date);
+  if (time) when.append(el("span", "kickoff-time", time));
   if (game.completed) {
     when.append(
       el("span", "final", `Final ${game.away_team} ${game.away_score} — ${game.home_team} ${game.home_score}`)
@@ -563,6 +580,7 @@ async function renderResults() {
     const row = el("div", "result-row");
     const left = el("div");
     left.append(el("div", "matchup", `${game.away_team} @ ${game.home_team}`));
+    left.append(el("div", "kickoff", kickoff(game.commence_time)));
     const picks = el("div", "picks");
     board.picks
       .filter((p) => p.game_id === game.id)
